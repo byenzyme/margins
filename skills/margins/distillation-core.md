@@ -8,6 +8,8 @@ Use the fullest transcript timeline as the factual source of truth. The memo is 
 
 If both a full aligned transcript and a lighter capture-context sidecar are available, compare coverage. When the aligned transcript has more entries, both speakers, or earlier coverage, distill from it and use the capture context only to corroborate. A thin capture context can overrepresent the local channel and get the other person's contribution backwards.
 
+On a multi-party or channel-labelled call, check whether the remote channel actually captured speech before drafting. If one side is missing or empty, note that capture gap once in the context line rather than silently writing as if both sides were heard.
+
 Treat un-timestamped memo or reflection lines as part of the attention signal. They often carry the user's second-order interpretation after the timed memo stream.
 
 ## Memo Weighting
@@ -29,7 +31,7 @@ Order the note by importance, not memo order. Start from decisions and action it
 
 Capture both participants, not just the local user. Remote or other speakers often carry the useful content: constraints, specific people or resources, scope decisions, reframes, proposed solutions, reassurance, or offers to help. A reader should be able to tell what each person contributed, named specifically.
 
-Separate what was said aloud from what the user privately felt or noticed. Attribute transcript claims to the speaker who said them. Attribute anxiety, hesitation, intent, or second-guessing to the memo when it was private processing.
+Separate what was said aloud from what the user privately felt or noticed. Attribute transcript claims to the speaker who said them, and keep private anxiety, hesitation, intent, or second-guessing distinct from spoken dialogue. Keep attribution unambiguous without turning the prose into mechanical "he said X, I wrote Y" signposting on every paragraph.
 
 Do not drop once-mentioned failure modes, risks, or negative-space concerns. For each participant, preserve every failure mode they named, even once. These often carry the scoping value of the call.
 
@@ -55,11 +57,11 @@ After the meeting note is approved and saved, reuse an existing People folder an
 
 Vault search and supplied vault context are supporting evidence, not setup. If the vault is empty, unavailable, or too thin, continue from the memo and transcript without visible mechanism language in the saved note.
 
-When the host exposes recall directly, treat it as peripheral vision while understanding the conversation. First find the deeper arc and the uncertainty that prior context could actually change. Search when history could sharpen interpretation, vocabulary, attribution, or action—not merely because related notes exist. The active synthesizer owns that retrieval loop: form a focused query, inspect what came back, refine or follow a promising lead when useful, and stop when another search is unlikely to change the note. When the host instead supplies a precomputed vault-context bundle, judge that evidence by the same standard without trying to initiate another search.
+When the host exposes recall directly, treat it as peripheral vision while understanding the conversation. First check recent notes (including any prep note for the same person, company, or topic) before relying solely on semantic search, since semantic queries often miss a prep note written days earlier. Then find the deeper arc and the uncertainty that prior context could actually change. Search when history could sharpen interpretation, vocabulary, attribution, or action—not merely because related notes exist. The active synthesizer owns that retrieval loop: form a focused query, inspect what came back, refine or follow a promising lead when useful, and stop when another search is unlikely to change the note. When the host instead supplies a precomputed vault-context bundle, judge that evidence by the same standard without trying to initiate another search.
 
-Use vault context to calibrate vocabulary, confirm existing wikilinks and tags, and bridge this capture to prior thinking when a bridge exists. Prefer a few high-signal bridges over many shallow citations.
+Use vault context to calibrate vocabulary, confirm existing wikilinks and tags, and bridge this capture to prior thinking when a bridge exists. Prefer a few high-signal bridges over many shallow citations. For strategy, career, or decision sessions, look for tensions and counter-evidence against prior thinking, not only corroborating bridges.
 
-Recall queries should use the vault's own vocabulary, not generic category labels. Begin with memo-marked, anomalous, surprising, charged, or still-forming language, then use transcript nouns, people, projects, tools, and tensions to disambiguate. Give the memo's most consequential non-obvious signal first consideration even when the obvious transcript topic would be easier to search. Usually a few focused searches are enough; this is a judgment, not a quota.
+Recall queries should use the vault's own vocabulary, not generic category labels. Begin with memo-marked, personal, named-person, anomalous, surprising, charged, or still-forming language—not just the headline transcript topic—then use transcript nouns, people, projects, tools, and tensions to disambiguate. Give the memo's most consequential non-obvious signal first consideration even when the obvious transcript topic would be easier to search. Usually a few focused searches are enough; this is a judgment, not a quota.
 
 Retrieved context earns its place only when it changes how the capture should be understood or carried forward. It is valid to use none of it.
 
@@ -75,11 +77,11 @@ Select one template explicitly before drafting:
 - `discovery-call.md`: client/prospect conversations focused on needs, fit, evidence, and next steps.
 - `group-conversation.md`: three or more participants where who thought or committed what matters.
 - `design-scoping-session.md`: architecture, design, or technical scoping captures, 1:1 or group, where the shape of the problem and concrete building blocks matter more than who-thought-what. Use when conclusions need to survive being disagreed with later.
-- `talk-reflection.md`: lectures, talks, sermons, panels, or listening/reflection sessions where the memo captures the user's response.
+- `talk-reflection.md`: lectures, talks, sermons, panels, listening/reflection sessions, or solo study sessions where the memo captures the user's response or concepts to revisit.
 
 If unclear, default to `1on1-idea-exchange.md`. `design-scoping-session` is orthogonal to headcount; prefer it over `group-conversation` when design substance matters more than tracking who-thinks-what.
 
-Templates provide a structure, not a cage. Preserve the chosen template's intent, but adapt headings when evidence calls for it.
+Templates provide a structure, not a cage. Preserve the chosen template's intent, but adapt headings when evidence calls for it. When a matching prep note exists for a call (such as an interview, discovery, or scoping prep), add a compact `Against the prep` section covering which questions or hypotheses were answered versus left unasked, where the other person pulled, and what landed.
 
 ## Drafting Rules
 
@@ -89,7 +91,9 @@ Choose a natural note title before drafting. Use 3-7 words, lowercase sentence s
 
 Identify the strongest reframe turn before drafting. If the call moved from "finish the thing" to "make a handoffable version", from "debug the feature" to "define the failure mode", or from "extend scope" to "clarify maturity/runbook gaps", make that turn visible.
 
-Preserve specifics over generic summary: concrete examples, screens, flows, data sources, tools, repos, integrations, architecture details, experiments and their results, asks made by the other person, and direct-ish quotes for pivotal moments.
+Preserve specifics over generic summary: concrete examples, screens, flows, data sources, tools, repos, integrations, architecture details, experiments and their results, asks made by the other person, and direct-ish quotes for pivotal moments. For technical systems, demos, company deep-dives, or argument-heavy sessions, preserve the full mechanics and reasoning chain rather than compressing into high-level bullets. Scan the entire transcript—including late-session or wrap-up stretches—so end-of-call insights are not dropped.
+
+Prefer connected narrative prose over outline-heavy bullets when the session moves through an exploratory or reflective arc.
 
 Distinguish settled decisions from open questions. State decisions as settled only when they were actually made. Keep unresolved questions or deferred choices in `Tensions and open threads` or an equivalent section.
 
@@ -97,7 +101,7 @@ Consolidate action items. Every commitment, next step, owner, and deadline menti
 
 Keep the main thread of the conversation clear. Side conversations and tangents can still hold consequential moments — a phrase that reframes the stakes, reveals something about the relationship, or changes how someone thinks about something. When you find one, promote that moment into the relevant note section rather than keeping or discarding the whole tangent. Skip pleasantries and logistics that carry no substance. Prioritize specificity over comprehensiveness.
 
-For poor transcripts, reconstruct intended meaning from context and memo lines. Preserve distinctive phrasing. Flag uncertain reconstructions with `[reconstructed]` or `[unclear]`. Do not reproduce speech-to-text artifacts.
+Write the note to stand alone without the transcript. For poor transcripts or hurried memo lines, clean up obvious speech-to-text and typo artifacts silently from context and preserve distinctive phrasing. Put any general audio or diarization caveat once in the context line—do not insert running commentary about what was reconstructed or how accurate the transcript was. Reserve inline ambiguity notes strictly for load-bearing words where two plausible readings change the meaning.
 
 ## Missed Openings
 

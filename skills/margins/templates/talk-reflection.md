@@ -7,6 +7,7 @@ Use this template for sermons, lectures, talks, panels, or any session where you
 - Sermon or church teaching with handwritten/typed notes
 - Conference talk or lecture with live note-taking
 - Podcast or recorded talk where you paused to write reflections
+- Solo study session where memo lines articulate concepts to revisit (adapt the sections around the concepts cleanly rather than forcing a sermon/talk recap)
 - Any one-directional teaching where your memo is the real artifact
 
 ## Output Structure
@@ -28,12 +29,12 @@ Include the key scripture, thesis, or framework the speaker used, with direct qu
 
 ### What caught me
 
-My memo reflections, cleaned up and grounded against what the speaker actually said. Each entry pairs what the speaker was saying with what it triggered in me. Memo lines appear as blockquotes to substantiate each reflection — since this note replaces the original memo, the raw material lives here.
+My memo reflections, cleaned up and grounded against what the speaker actually said. Write in fluid, standalone prose rather than mechanical "the speaker said X / I wrote Y" call-and-response. Quote the speaker's sharpest lines and blockquote load-bearing memo lines where the raw phrasing matters, while weaving the rest naturally into the thinking arc.
 
 For each:
-- **[My reflection, in my language]**: What the speaker said that prompted it (with timestamp/quote), then where my thinking went. Preserve the handwritten texture — these are mid-thought observations, not polished conclusions.
+- **[My reflection, in my language]**: Connect what the talk opened with where my thinking went. Preserve the handwritten texture — these are mid-thought observations, not polished conclusions.
 
-Non-timestamped lines from the memo (continued thinking after the talk, or overflow from a previous timestamp) should appear as blockquotes with surrounding context.
+Fold non-timestamped lines from the memo (continued thinking after the talk, or overflow from a previous timestamp) into the relevant reflection with surrounding context.
 
 Order by weight of the reflection, not chronology. The things I wrote the most about or returned to matter more than the first thing I noted.
 
@@ -55,10 +56,10 @@ Include 2-5 questions or open threads to bring into future journaling, prayer, o
 
 ## Rules
 
-1. **Write in first person.** This is my note, my thinking. "I heard," "I wrote," "this caught me."
+1. **Write in first person, fluidly.** This is my note, my thinking. Keep what came from the speaker versus my own reflection clear without repeating mechanical "he said / I wrote" scaffolding on every paragraph.
 2. The memo is the primary artifact, not the transcript. The transcript clarifies and grounds the memo — it doesn't replace it.
-3. **The memo substantiates the distillation.** Since this note replaces the original memo, every timestamped line should appear as a blockquote within the relevant section. Non-timestamped lines (overflow, post-talk reflections) get blockquoted with surrounding context.
-4. Reconstruct handwriting recognition artifacts into intended meaning using the transcript as context. Flag genuinely ambiguous reconstructions.
+3. **Preserve load-bearing memo phrasing without turning the note into a log.** Quote memo lines whose exact wording carries texture or weight; weave the rest cleanly into standalone prose so the note reads smoothly on its own.
+4. Clean up handwriting/STT artifacts silently using the transcript as context. Put any general audio caveat once in the context line, and flag inline ambiguity only when two readings genuinely change the meaning.
 5. Don't summarize the talk. Extract only enough of the speaker's argument to make my reflections legible.
 6. Preserve the texture of mid-thought writing. These notes were taken in motion — they should read that way.
 7. "What caught me" should pair speaker content with my response. Neither alone is sufficient.
