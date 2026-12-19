@@ -16,7 +16,7 @@
 #          from that release's .sha256 assets; `scripts/enzyme-pin fetch`
 #          refuses a digest GitHub did not record for v<version> or that any
 #          other release published.
-rev = "492a8b08dbaff180b7deaaa3f422965f9001be97"
-version = "0.12.2"
-sha256.aarch64-apple-darwin = "33373882b4c9fb8c005518f02ff47de3c0f7f12e0a2728377cd95586eac78421"
-sha256.x86_64-unknown-linux-gnu = "c1061395450c4f1be26f47165091dbbb7cc9ed0c9748057063c1a67674ab9481"
+rev = "1e12c26b1ba8e0c5a1a48f2fc065dd26e3aa336b"
+version = "0.13.4"
+sha256.aarch64-apple-darwin = "e7f9691a0ddd1ab25a3fe2c8bc0f68527744510fb0ce76391c1bd26f942b46a9"
+sha256.x86_64-unknown-linux-gnu = "c0f2a5113c9648329efa60e39298bd436a7a3b97ef3b7ba36ffcd8caeeb32600"

@@ -88,9 +88,9 @@ pub enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Search your notes for what relates to a query
+    /// Search your notes by keyword and meaning (local hybrid search, no model call)
     Recall {
-        /// What to look for, in the vault's own language where possible
+        /// Words, names, titles, or concepts to look for (start from your own wording)
         query: String,
         /// Restrict results to one declared source name
         #[arg(long)]

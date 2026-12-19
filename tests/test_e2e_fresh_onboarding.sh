@@ -469,7 +469,7 @@ for row in result["results"]:
     evidence = row.get("evidence", {})
     assert evidence.get("kind") in {"native_markdown", "external_record", "session_record"}, row
     assert row.get("file_path") is None, row
-    assert row.get("via_catalyst_id"), row
+assert any(row.get("via_catalyst_id") for row in result["results"]), result
 PY
 
   kill "$FIXTURE_PID"

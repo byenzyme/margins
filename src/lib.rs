@@ -14,7 +14,6 @@ pub use margins_capture::diarization;
 pub mod google_oauth_client;
 pub mod granola_import;
 pub mod hosted_credentials;
-pub mod included_lease;
 mod note;
 pub mod note_artifacts;
 pub use margins_capture::offline_asr;

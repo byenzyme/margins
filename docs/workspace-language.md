@@ -258,8 +258,9 @@ the server together.
   choice is made once per process. The generator is
   always explicit: `--llm env` with Margins' hosted bundle as `OPENAI_*`,
   `--llm local` when the selected model is installed, otherwise `--llm none`
-  (the index is built, and init and recall fail closed until setup chooses a
-  generator). Exit codes 2–5 become typed errors; 4 is "workspace busy"
+  (the index is built and hybrid search works from the index alone; catalyst
+  generation stays off until setup chooses a generator). Exit codes 2–5 become
+  typed errors; 4 is "workspace busy"
   (`MARGINS_ENZYME_LOCK_TIMEOUT` passes `--lock-timeout`). Exit 5 (index
   built, catalysts failed) is reported as `catalysts_pending`.
 - `margins init` runs `enzyme init --json-progress`. A sync, connector
@@ -267,9 +268,10 @@ the server together.
   builds a due catalyst epoch in a detached worker that inherits the call's
   environment. These sync-triggered updates wait at most 10 s for another
   build of the Workspace and then report it busy; the next sync or init
-  catches up. Recall runs `enzyme search --json` (catalyst, direct and
-  exact-phrase hits); readiness, counts and source freshness come from
-  `enzyme status --json`; the model registry from `enzyme model list --json`.
+  catches up. Recall runs `enzyme catalyze --json` (hybrid lexical + dense
+  chunk similarity search, annotated with matching catalysts when present);
+  readiness, counts and source freshness come from `enzyme status --json`; the
+  model registry from `enzyme model list --json`.
 - Before any call Margins writes `configs/settings.enzyme` with `updates
   disabled` and the managed `configs/margins-sources.enzyme`, whose `source
   kind` definitions expand `google-mail`, `google-calendar`, `google-meet` and
@@ -339,8 +341,9 @@ existing file, and Margins keeps no highlighter of its own.
 selected Workspace (`--workspace`, `MARGINS_WORKSPACE`, the one whose notes
 folder holds the current directory, or the default). It never refreshes or
 writes. In order: the Workspace and program; the index and catalysts on
-separate lines (an index without a catalyst generator serves direct matches and
-is never reported as full recall); what Margins learns about (the program's
+separate lines (an index without a catalyst generator still serves hybrid
+keyword and meaning search, without catalyst annotations); what Margins learns
+about (the program's
 readings, the engine's picks from them and its automatic picks, each `ready`,
 `pending`, or `skipped` with a reason kind); what it leaves out; where new notes
 go; Sources; machine connections; integration health; and captures.

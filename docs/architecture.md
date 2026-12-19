@@ -30,6 +30,7 @@ result contract whether recall reads local Markdown at query time or a CLI build
 provides another source-backed retrieval mode.
 
 These extension points reuse the existing Workspace, plan, recall, and note
-contracts rather than introducing a second setup protocol. Official recall
-builds add the pinned private Enzyme engine through a separate build manifest
-composition.
+contracts rather than introducing a second setup protocol. Official builds
+bundle the pinned public `enzyme` CLI (running `enzyme catalyze --json` for
+local hybrid lexical + dense search with optional catalyst annotations) rather
+than linking a private engine crate into the Rust build.

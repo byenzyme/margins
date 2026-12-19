@@ -49,7 +49,7 @@ It finishes transcribing the recording, lines your jottings up against what was 
 
 Margins is built on Enzyme, a local-first compile step for your knowledge base that's extremely token efficient (sublinear with corpus size) and designed around the way that it compounds.
 
-It generates "catalysts" by first temporally sampling content in markdown (e.g. folders, a frontmatter field representing people, or around interleaved tags and wikilinks) or in SQLite tables (e.g. around columns that represent simliar). Then, it embeds both documents and catalysts and ranks the best content for each catalyst. Catalysts are a layer of indirection that lets even sparse agent queries to find deep connections.
+It indexes your notes for local hybrid search (keyword and meaning together, with no model call at query time) and generates "catalysts" by temporally sampling content in markdown (e.g. folders, frontmatter fields representing people, or interleaved tags and wikilinks) and SQLite tables. Catalysts are learned questions about what you decided, changed, or left open; they annotate search results as hints at why a note matters, while search itself works from the index alone.
 
 Your Workspace is one editable program, `~/.margins/configs/<id>.enzyme`. `margins init` starts it from the Margins meetings preset; it looks like this:
 

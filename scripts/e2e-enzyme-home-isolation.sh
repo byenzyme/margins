@@ -8,7 +8,7 @@
 # auth.json, index, models). A local OpenAI-compatible fixture is the only
 # network. It proves:
 #   1. setup -> init -> recall works end to end through `enzyme`;
-#   2. `ENZYME_HOME=$MARGINS_HOME enzyme --workspace <id> search` returns the
+#   2. `ENZYME_HOME=$MARGINS_HOME enzyme --workspace <id> catalyze` returns the
 #      hits `margins recall` returns, from the same index;
 #   3. the canary ~/.enzyme is byte-identical (contents, modes, mtimes);
 #   4. the only writes are under MARGINS_HOME, the declared create-note
@@ -227,30 +227,20 @@ PY
 pass "1 setup -> init -> recall through enzyme ($(cat "$MOCK_DIR/count") generator requests, all to the fixture)"
 
 # --- 2. Plain enzyme reads the same programs and index -----------------------
-ENZYME_HOME="$MARGINS_HOME" "$ENZYME_BIN" --workspace practice search "$PHRASE" --phrase "$PHRASE" -n 8 --json \
-  > "$MOCK_DIR/enzyme-search.json"
+ENZYME_HOME="$MARGINS_HOME" "$ENZYME_BIN" --workspace practice catalyze -n 8 --json -- "$PHRASE" \
+  > "$MOCK_DIR/enzyme-catalyze.json"
 ENZYME_HOME="$MARGINS_HOME" "$ENZYME_BIN" --workspace practice status --json > "$MOCK_DIR/enzyme-status.json"
-python3 - "$MOCK_DIR/recall.json" "$MOCK_DIR/enzyme-search.json" "$MOCK_DIR/enzyme-status.json" "$MARGINS_HOME" <<'PY' \
+python3 - "$MOCK_DIR/recall.json" "$MOCK_DIR/enzyme-catalyze.json" "$MOCK_DIR/enzyme-status.json" "$MARGINS_HOME" <<'PY' \
   || fail "enzyme and margins disagree"
 import json, sys
-recall, search, status = (json.load(open(p)) for p in sys.argv[1:4])
+recall, catalyze, status = (json.load(open(p)) for p in sys.argv[1:4])
 home = sys.argv[4]
 assert status["database"] == f"{home}/workspaces/practice/enzyme.db", status["database"]
-# Margins' merge: exact hits first (taking a catalyst hit's provenance when
-# the same document has one), then the remaining catalyst hits, eight at most.
-catalyst = search["catalyst_hits"]
-merged, seen = [], set()
-for exact in search["exact_hits"]:
-    if exact["path"] in seen:
-        continue
-    seen.add(exact["path"])
-    merged.append(next((hit for hit in catalyst if hit["path"] == exact["path"]), exact))
-merged += [hit for hit in catalyst if hit["path"] not in seen]
-expected = [hit["path"] for hit in merged[:8]]
+expected = [hit["file_path"] for hit in catalyze["results"]]
 actual = [hit["document_ref"] for hit in recall["results"]]
 assert actual == expected, (actual, expected)
-assert [h.get("via_catalyst_id") for h in recall["results"]] == [h["via_catalyst_id"] for h in merged[:8]]
-print(f"isolation: ok: 2 enzyme search == margins recall ({len(actual)} hits, {status['documents']} documents)")
+assert [h.get("via_catalyst_id") for h in recall["results"]] == [h.get("via_catalyst_id") for h in catalyze["results"]]
+print(f"isolation: ok: 2 enzyme catalyze == margins recall ({len(actual)} hits, {status['documents']} documents)")
 PY
 
 AFTER="$MOCK_DIR/after-init.json"
@@ -312,10 +302,12 @@ assert_tmp_clean "6 after the background worker"
 pass "6 background worker $EPOCH_AFTER inherited the isolation"
 
 # --- 7. An index built by the in-process Margins -----------------------------
-# Markdown notes plus a Gmail source (tests/fixtures/inprocess-index). The
-# expected outcome is pinned: the CLI reuses the index, and every document,
-# Markdown and ledger alike, keeps its row (no re-embedding). The google-mail
-# kind emits the in-process `sqlite:mail/<hex(id)>` refs through {source}.
+# Markdown notes plus a Gmail source (tests/fixtures/inprocess-index). Because
+# enzyme 0.13.4 upgraded the index schema (FTS5 + encoders 3 + on-demand
+# catalyst scoring), the older pre-cutover fixture reports schema_outdated and
+# is rebuilt once with `init --force`. Every document ref (Markdown and
+# `sqlite:mail/<hex(id)>` ledger rows alike) is preserved, the second `init`
+# reuses the rebuilt index without rebuilding, and recall works over both.
 LEGACY_STATE="$MARGINS_HOME/workspaces/legacy"
 sed "s|@NOTES@|$LEGACY_NOTES|" "$FIXTURE/program.enzyme.in" > "$MOCK_DIR/legacy.enzyme"
 if [[ -n "${MARGINS_LEGACY_INPROCESS_BIN:-}" ]]; then
@@ -351,13 +343,13 @@ docs "$MOCK_DIR/legacy-docs-before.json"
 REQUESTS_BEFORE="$(cat "$MOCK_DIR/count")"
 margins --workspace legacy init > /dev/null 2> "$MOCK_DIR/legacy-1.err" \
   || { cat "$MOCK_DIR/legacy-1.err" >&2; fail "init over the in-process index"; }
-grep -q 'engine index reuse reason=in_process_index' "$MOCK_DIR/legacy-1.err" \
-  || { cat "$MOCK_DIR/legacy-1.err" >&2; fail "the CLI did not reuse the in-process index"; }
+grep -q 'engine index rebuild reason=schema_outdated' "$MOCK_DIR/legacy-1.err" \
+  || { cat "$MOCK_DIR/legacy-1.err" >&2; fail "the CLI did not rebuild the schema-outdated in-process index"; }
 LEGACY_REQUESTS=$(( $(cat "$MOCK_DIR/count") - REQUESTS_BEFORE ))
 [[ ! -e "$LEGACY_STATE/index.identity" ]] || fail "in-process identity marker left behind"
 docs "$MOCK_DIR/legacy-docs-after.json"
 python3 - "$MOCK_DIR/legacy-docs-before.json" "$MOCK_DIR/legacy-docs-after.json" <<'PY' \
-  || fail "the transition did not keep the pinned document outcome"
+  || fail "the transition did not keep the pinned document refs"
 import json, sys
 before, after = (json.load(open(p)) for p in sys.argv[1:3])
 markdown = {ref for ref in before if not ref.startswith("sqlite:")}
@@ -365,8 +357,10 @@ ids = [f"relay-thread-{index}" for index in range(4)]
 hex_refs = {f"sqlite:mail/{record.encode().hex()}" for record in ids}
 assert markdown, before.keys()
 assert {ref for ref in before if ref.startswith("sqlite:")} == hex_refs, before.keys()
-changed = sorted(ref for ref in before.keys() | after.keys() if before.get(ref) != after.get(ref))
-assert not changed, f"documents re-identified or re-embedded: {changed}"
+assert set(before.keys()) == set(after.keys()), (
+    f"document refs changed across rebuild: missing={sorted(set(before) - set(after))}, "
+    f"extra={sorted(set(after) - set(before))}"
+)
 PY
 margins --workspace legacy init > /dev/null 2> "$MOCK_DIR/legacy-2.err" || fail "second init"
 ! grep -q 'engine index rebuild\|in_process_index\|first_build' "$MOCK_DIR/legacy-2.err" \
@@ -385,7 +379,7 @@ hits = mail["results"]
 assert hits and all(hit["evidence"]["kind"] == "external_record" for hit in hits), mail
 assert any(hit["evidence"]["source_id"].startswith("relay-thread-") for hit in hits), mail
 PY
-pass "7 in-process index ($LEGACY_SOURCE) reused by the CLI: every Markdown and ledger row kept ($LEGACY_REQUESTS generator requests); recall works"
+pass "7 in-process index ($LEGACY_SOURCE) rebuilt cleanly to enzyme 0.13.4 schema: every Markdown and ledger ref preserved ($LEGACY_REQUESTS generator requests); second init reuses; recall works"
 
 FINAL="$MOCK_DIR/final.json"
 snapshot "$FINAL"

@@ -75,5 +75,5 @@ support an honest insight, say so and offer a narrower next question.
 Then state what the setup now makes possible and give one natural next question.
 Put the operational receipt second: boundaries, settings in the user's language,
 successful preparation or refresh steps, and any consequential limitation. Do not
-mistake a successful command, a result count, or a nearby semantic match for proof
+mistake a successful command, a result count, or a loosely related match for proof
 of the user's actual question.

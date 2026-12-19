@@ -915,7 +915,7 @@ fn catalyst_entities(state_dir: &Path) -> Vec<String> {
 
 /// `enzyme` run directly with `ENZYME_HOME=$MARGINS_HOME` reads the Workspace
 /// program, `settings.enzyme`, and `margins-sources.enzyme` that Margins
-/// wrote, and builds the same index Margins builds; `enzyme search` finds
+/// wrote, and builds the same index Margins builds; `enzyme catalyze` finds
 /// what `margins recall` finds.
 #[test]
 fn enzyme_reads_margins_programs_and_kinds_and_builds_the_same_index() {
@@ -953,19 +953,20 @@ fn enzyme_reads_margins_programs_and_kinds_and_builds_the_same_index() {
     let phrase = "The quartz harbor ledger records every crossing";
     let recalled = recall(&env, "direct", phrase, None);
     let searched = env.enzyme(&[
-        "--workspace", "direct", "search", phrase, "--phrase", phrase, "-n", "8", "--json",
+        "--workspace", "direct", "catalyze", phrase, "-n", "8", "--json",
     ]);
     assert!(searched.status.success(), "{}", String::from_utf8_lossy(&searched.stderr));
     let searched: serde_json::Value = serde_json::from_slice(&searched.stdout).unwrap();
-    let engine_refs = ["exact_hits", "catalyst_hits"]
+    let engine_refs = searched["results"]
+        .as_array()
+        .unwrap()
         .iter()
-        .flat_map(|list| searched[list].as_array().unwrap())
-        .map(|hit| hit["path"].as_str().unwrap().to_string())
-        .collect::<std::collections::BTreeSet<_>>();
+        .map(|hit| hit["file_path"].as_str().unwrap().to_string())
+        .collect::<Vec<_>>();
     let margins_refs = result_refs(&recalled);
     assert!(!margins_refs.is_empty(), "{recalled}");
-    assert!(
-        margins_refs.iter().all(|reference| engine_refs.contains(reference)),
+    assert_eq!(
+        margins_refs, engine_refs,
         "margins {margins_refs:?} vs enzyme {engine_refs:?}"
     );
 

@@ -26,7 +26,6 @@ pub const ENZYME_BIN_ENV: &str = "MARGINS_ENZYME_BIN";
 /// workspace lock (engine default 1800). `0` fails at once.
 pub const LOCK_TIMEOUT_ENV: &str = "MARGINS_ENZYME_LOCK_TIMEOUT";
 
-pub const SEARCH_SCHEMA: &str = "enzyme.search.v1";
 pub const STATUS_SCHEMA: &str = "enzyme.status.v1";
 pub const PROFILES_SCHEMA: &str = "enzyme.profiles.v1";
 pub const MODELS_SCHEMA: &str = "enzyme.models.v1";
@@ -525,29 +524,23 @@ impl Engine {
         parse_json(&output.stdout)
     }
 
-    /// `search --json`: catalyst, direct, and exact-phrase hits.
-    pub fn search(
+    /// `catalyze --json`: hybrid search over the workspace index, annotated
+    /// with linked catalysts when present.
+    pub fn catalyze(
         &self,
         workspace: &str,
         query: &str,
-        phrase: Option<&str>,
         limit: usize,
-    ) -> Result<SearchEnvelope, EngineError> {
+    ) -> Result<CatalyzeEnvelope, EngineError> {
         let mut command = self.command(Some(workspace));
         command
-            .arg("search")
-            .arg(query)
-            .arg("-n")
+            .args(["catalyze", "-n"])
             .arg(limit.max(1).to_string())
-            .arg("--json");
-        if let Some(phrase) = phrase {
-            command.arg("--phrase").arg(phrase);
-        }
+            .args(["--json", "--"])
+            .arg(query);
         let output = self.run(command)?;
         check_status(&output, &[])?;
-        let envelope: SearchEnvelope = parse_json(&output.stdout)?;
-        expect_schema(&envelope.schema, SEARCH_SCHEMA)?;
-        Ok(envelope)
+        parse_json(&output.stdout)
     }
 
     /// `status --json`; never creates or migrates the index.
@@ -689,27 +682,27 @@ impl InitSummary {
     }
 }
 
-#[derive(Debug, Clone, Deserialize)]
-pub struct SearchEnvelope {
-    pub schema: String,
-    /// `ready` when the index has catalysts, otherwise `no_generator`.
-    pub bridged: String,
-    pub document_count: usize,
-    #[serde(default)]
-    pub catalyst_hits: Vec<SearchHit>,
-    #[serde(default)]
-    pub direct_hits: Vec<SearchHit>,
-    #[serde(default)]
-    pub exact_hits: Vec<SearchHit>,
-    #[serde(default)]
-    pub top_catalysts: Vec<TopCatalyst>,
+fn default_search_strategy() -> String {
+    "hybrid".to_string()
 }
 
 #[derive(Debug, Clone, Deserialize)]
-pub struct SearchHit {
-    pub path: String,
-    pub score: f64,
+pub struct CatalyzeEnvelope {
+    #[serde(default)]
+    pub results: Vec<CatalyzeHit>,
+    #[serde(default)]
+    pub top_contributing_catalysts: Vec<TopCatalyst>,
+    #[serde(default = "default_search_strategy")]
+    pub search_strategy: String,
+    #[serde(default)]
+    pub total_results: usize,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct CatalyzeHit {
+    pub file_path: String,
     pub content: String,
+    pub similarity: f64,
     #[serde(default)]
     pub via_catalyst_id: Option<String>,
     #[serde(default)]
@@ -1168,5 +1161,57 @@ mod tests {
             None => std::env::remove_var(ENZYME_BIN_ENV),
         }
         assert!(error.to_string().contains(&missing.display().to_string()));
+    }
+
+    #[test]
+    fn catalyze_envelope_deserializes_hybrid_and_catalyst_annotations() {
+        let payload = serde_json::json!({
+            "results": [
+                {
+                    "file_path": "projects/harbor.md",
+                    "content": "The quartz harbor ledger.",
+                    "similarity": 0.875,
+                    "via_catalyst_id": "cat-1",
+                    "via_catalyst_text": "What changed at the harbor?"
+                },
+                {
+                    "file_path": "notes/plain.md",
+                    "content": "Direct hybrid match without catalyst link.",
+                    "similarity": 0.625
+                }
+            ],
+            "top_contributing_catalysts": [
+                {
+                    "id": "cat-1",
+                    "text": "What changed at the harbor?",
+                    "entity": "projects",
+                    "topic_name": null,
+                    "relevance_score": 0.91,
+                    "contribution_count": 1
+                }
+            ],
+            "query": "harbor",
+            "search_strategy": "hybrid",
+            "processing_time": 0.012,
+            "total_results": 2
+        });
+        let envelope: CatalyzeEnvelope =
+            parse_json(&serde_json::to_vec(&payload).unwrap()).unwrap();
+        assert_eq!(envelope.search_strategy, "hybrid");
+        assert_eq!(envelope.total_results, 2);
+        assert_eq!(envelope.results.len(), 2);
+        assert_eq!(envelope.results[0].file_path, "projects/harbor.md");
+        assert_eq!(envelope.results[0].similarity, 0.875);
+        assert_eq!(envelope.results[0].via_catalyst_id.as_deref(), Some("cat-1"));
+        assert_eq!(envelope.results[1].via_catalyst_id, None);
+        assert_eq!(envelope.top_contributing_catalysts.len(), 1);
+        assert_eq!(envelope.top_contributing_catalysts[0].id, "cat-1");
+
+        // Missing optional fields fall back to defaults.
+        let minimal: CatalyzeEnvelope = parse_json(b"{}").unwrap();
+        assert_eq!(minimal.search_strategy, "hybrid");
+        assert!(minimal.results.is_empty());
+        assert!(minimal.top_contributing_catalysts.is_empty());
+        assert_eq!(minimal.total_results, 0);
     }
 }

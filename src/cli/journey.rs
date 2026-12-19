@@ -263,8 +263,8 @@ fn offer_catalysts(margins_home: &Path, json: bool) {
     }
     let local_size = local_model_size(margins_home);
     eprintln!();
-    eprintln!("Search works now. Catalysts (questions Margins prepares from your notes) also find");
-    eprintln!("related notes that share no words with your query. Choose how they are written:");
+    eprintln!("Search works now from the index. Catalysts annotate results with learned");
+    eprintln!("questions about what was decided, changed, or left open. Choose how they are written:");
     eprintln!("  1) Hosted — no sign-in and no download; excerpts of your notes are sent to");
     eprintln!("     Margins' hosted catalyst service, which writes the questions from them");
     match &local_size {
