@@ -352,7 +352,7 @@ is its own Enzyme home (`ENZYME_HOME=$MARGINS_HOME`), and Margins indexes and
 reads `$MARGINS_HOME/workspaces/<id>/enzyme.db` by running the shipped `enzyme`
 CLI (inspect it with `margins --workspace <id> status --explain --json`, or
 debug the engine directly with
-`ENZYME_HOME=$MARGINS_HOME "$(scripts/enzyme-bin)" --workspace <id> status|search`;
+`ENZYME_HOME=$MARGINS_HOME "$(scripts/enzyme-bin)" --workspace <id> status|catalyze`;
 tests need `MARGINS_ENZYME_BIN`, see `scripts/enzyme-bin`). When testing
 product retrieval, declare Sources and pass `--workspace <id>` to `margins init`;
 initializing an Enzyme fixture leaves the product path unindexed.
@@ -376,8 +376,11 @@ enzyme petri --vault ~/obsidian --query "<job/concern>" --top 8
 enzyme catalyze --vault ~/obsidian --limit 6 "<focused product/context query>"
 ```
 
-Use 2-3 targeted `enzyme catalyze` queries after `petri`. Record short
-breadcrumbs in the UX brief; do not paste large note bodies into reports.
+Use 4+ targeted `enzyme catalyze` queries from different angles and user/topic
+wording after `petri` (`catalyze` runs local hybrid keyword + meaning search,
+and catalysts annotate results rather than ranking or gating them; never quote
+a catalyst as the user's words). Record short breadcrumbs in the UX brief; do
+not paste large note bodies into reports.
 
 This loop is not a static scenario checklist. It should:
 

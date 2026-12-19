@@ -1,8 +1,8 @@
-/// Resolve the vault git-style and run associative recall against it. People
-/// get the readable catalyst tree; `--json` emits the margins.recall.v1
-/// envelope for agents and scripts. Recall fails closed when catalysts cannot
-/// serve the request; callers receive a non-zero command result and an
-/// explicit hint.
+/// Resolve the Workspace git-style and run hybrid recall against its index
+/// (`enzyme catalyze --json`). People get the readable tree; `--json` emits
+/// the margins.recall.v1 envelope for agents and scripts. Hybrid recall serves
+/// directly from the index whether or not catalysts are built, annotating
+/// results with linked catalysts when present.
 #[cfg(feature = "recall")]
 fn run_recall(
     workspace_selector: Option<&str>,

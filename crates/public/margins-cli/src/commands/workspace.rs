@@ -1096,8 +1096,8 @@ fn render_runtime_workspace(
             .map_err(|error| CliError::from_anyhow(error.into()))?;
         writeln!(stdout, "State: {}", view.state_dir)
             .map_err(|error| CliError::from_anyhow(error.into()))?;
-        // The index and catalysts separately: an index without catalysts
-        // finds direct matches only and is not full recall.
+        // The index and catalysts separately: hybrid search works from the
+        // index alone, while catalysts annotate search results when set up.
         let index = match view.recall.mode.as_str() {
             "indexed" => format!("indexed · {} documents", view.recall.documents),
             mode => format!("not built ({mode}, {} documents readable directly)", view.recall.documents),
@@ -1105,7 +1105,7 @@ fn render_runtime_workspace(
         writeln!(stdout, "Index: {index}").map_err(|error| CliError::from_anyhow(error.into()))?;
         let catalysts = match view.catalyst.mode.as_str() {
             "none" => format!(
-                "not set up ({}); search finds direct matches only — `margins setup --only catalyst`",
+                "not set up ({}); search works from the index without catalyst annotations — `margins setup --only catalyst`",
                 view.catalyst.reason
             ),
             mode => format!("{mode} ({})", view.catalyst.reason),

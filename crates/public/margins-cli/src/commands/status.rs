@@ -1,8 +1,8 @@
 //! `margins status`: one read-only view of the selected Workspace, ordered
 //! by what a person needs first: which Workspace, whether its index and
-//! catalysts are ready (shown separately, so an index without catalysts is
-//! never reported as full recall), what Margins learns about, then Sources,
-//! connections, and captures.
+//! catalysts are ready (shown separately: search works by keyword and
+//! meaning from the index alone, while catalysts annotate results), what
+//! Margins learns about, then Sources, connections, and captures.
 //!
 //! The public composition fills what it can read without the engine; the
 //! official composition adds the engine's index, selection, and `--explain`
@@ -554,8 +554,8 @@ fn write_text(report: &StatusReport, all: bool, out: &mut dyn Write) -> std::io:
     )?;
     writeln!(out)?;
 
-    // Index and catalysts are separate lines: an index without catalysts
-    // finds direct matches only, and must not read as full recall.
+    // Index and catalysts are separate lines: hybrid search works from the
+    // index alone, while catalysts annotate search results when set up.
     let index = &report.index;
     match index.state.as_str() {
         "indexed" => {
@@ -593,8 +593,11 @@ fn write_text(report: &StatusReport, all: bool, out: &mut dyn Write) -> std::io:
     let catalysts = &report.catalysts;
     let state = if !catalysts.usable {
         match catalysts.mode.as_str() {
-            "none" => "not set up — search finds direct matches only".to_string(),
-            mode => format!("{mode}, not usable ({}) — search finds direct matches only", catalysts.reason),
+            "none" => "not set up — search works from the index without catalyst annotations".to_string(),
+            mode => format!(
+                "{mode}, not usable ({}) — search works from the index without catalyst annotations",
+                catalysts.reason
+            ),
         }
     } else if report.index.state != "indexed" {
         format!("{}, ready to build at the next index", catalysts.mode)
@@ -612,7 +615,7 @@ fn write_text(report: &StatusReport, all: bool, out: &mut dyn Write) -> std::io:
     };
     writeln!(
         out,
-        "Catalysts (questions Margins prepares from your notes to find related ones): {state}"
+        "Catalysts (questions Margins prepares from your notes to annotate search results): {state}"
     )?;
     if let Some(step) = &catalysts.next_step {
         writeln!(out, "  Next: {step}")?;

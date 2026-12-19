@@ -895,7 +895,7 @@ fn init_indexes_only_without_a_usable_generator_and_says_so() {
     assert!(stdout.starts_with("Workspace init-status ("), "{stdout}");
     assert!(
         stdout.contains(
-            "\nRecall: 5 notes indexed · catalysts are off\n  Catalysts are off, so search finds direct matches only. Turn them on with `margins setup --only catalyst`.\n"
+            "\nRecall: 5 notes indexed · catalysts are off\n  Catalysts are off; recall searches your notes directly without catalyst annotations. Turn them on with `margins setup --only catalyst`.\n"
         ),
         "{stdout}"
     );
@@ -942,7 +942,7 @@ fn init_indexes_only_without_a_usable_generator_and_says_so() {
         "Turn catalysts on: `margins setup --only catalyst`"
     );
 
-    // Recall serves direct matches and says why there are no catalysts.
+    // Recall serves hybrid matches from the index and notes catalysts are off.
     let recall = Command::new(env!("CARGO_BIN_EXE_margins-private"))
         .args(["--workspace", "init-status", "recall", "Portable catalyst status evidence", "--json"])
         .env_clear()
@@ -955,7 +955,7 @@ fn init_indexes_only_without_a_usable_generator_and_says_so() {
     let recall: serde_json::Value = serde_json::from_slice(&recall.stdout).unwrap();
     assert_eq!(recall["status"], "ok");
     assert_eq!(recall["reason"], "catalysts_not_set_up");
-    assert_eq!(recall["search_strategy"], "direct");
+    assert_eq!(recall["search_strategy"], "hybrid");
     assert!(recall["total_results"].as_u64().unwrap() > 0, "{recall}");
 }
 

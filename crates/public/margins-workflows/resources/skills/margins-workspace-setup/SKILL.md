@@ -42,10 +42,10 @@ session, or draft a note as part of this workflow.
   a preset-made program that lacks it and changes nothing else.
 - **Plan** turns the preset into an exact, reviewable list of changes. **Apply**
   commits only that plan.
-- **Init** and **sync** prepare recall: init builds the index (search works
-  from the index alone, with no download), and catalysts add related notes
-  once a catalyst generator is set up. **Recall** proves that the notes folder
-  is reachable.
+- **Init** and **sync** prepare recall: init builds the index (hybrid keyword
+  and meaning search works from the index alone, with no download), and
+  catalysts annotate results with why a note may matter once a catalyst
+  generator is set up. **Recall** proves that the notes folder is reachable.
 - Connected services, including Granola, are two-step: first authorize the
   machine connection, then bind the account as a typed Workspace Source before
   sync. A successful connection alone does not expand the Workspace boundary.
@@ -100,7 +100,8 @@ margins status --json
 
 `margins init` prints a `margins.init.v1` receipt with `--json`; its
 `recall.status` is `ok` (index and catalysts), `index_only` (no catalyst
-generator is set up: search finds direct matches), or `catalysts_pending`.
+generator is set up: hybrid keyword and meaning search still works from the
+index alone), or `catalysts_pending`.
 On a build with the preset, plain `margins init <folder>` also starts the
 program from the meetings preset without a review step; this guide uses the
 reviewed path below instead, so the user sees the plan first.
@@ -201,9 +202,11 @@ margins setup --only catalyst
 
 This is the provisioning boundary: it may mint or refresh a short-lived hosted
 lease, or prepare the configured local fallback. Never inspect its credential
-files to diagnose it. If setup still reports no usable catalyst, stop and report
-that readiness failure; do not run `init` repeatedly and do not install a different
-fallback policy without a later explicit request.
+files to diagnose it. If setup still reports no usable catalyst (or is skipped),
+report that catalyst limitation honestly, do not run `init` repeatedly or install
+a different fallback policy without a later explicit request, and still complete
+`init`, `sync`, and `recall` in `index_only` mode—hybrid search works from the
+index alone without catalysts, and catalysts can be enabled later.
 
 Provisioning can also persist a machine-level catalyst mode outside the Workspace.
 If you run `margins setup`, say so in the final state-change summary. Do not claim
@@ -213,14 +216,15 @@ Margins configuration.
 If `init` fails after an applied plan, preserve that program while you report and
 diagnose the failure. Do not remove readings or try another policy as a diagnostic
 shortcut. An `indexed` or `live_lexical` status only confirms that an index
-exists; it does not establish that the recall command is usable when catalyst
-readiness is still pending.
+exists; it does not prove that a declared Source is reachable until a live
+`recall` query succeeds (hybrid search works from the index alone even when
+catalyst readiness is still pending).
 
 Treat `workspace status`'s `live_lexical` document count as portable live Markdown
-coverage, not as the official semantic index size. Never relabel that number as
+coverage, not as the official hybrid index size. Never relabel that number as
 “indexed documents.” In an official runtime, `mode = "indexed"` reports the
-persisted engine index count and may be described that way. A recall response's
-`note_count` is the exact number of documents searched by that recall call.
+persisted engine index count and may be described that way; read indexed
+document counts from `margins status --json` or `margins workspace status --json`.
 
 Then initialize and prove recall in this order. `init` on an existing
 Workspace refreshes it and never changes its program:
@@ -235,9 +239,9 @@ margins --workspace practice recall --json "<distinctive phrase from research>" 
 Copy one contiguous, verbatim phrase of roughly 5–10 words from the body of a real
 note in each Source you prove; do not substitute a title, filename, or bag of
 related keywords. Verify that the result cites the note containing it. A nearby
-semantic result is not an exact-phrase boundary proof: if the phrase does not
+related result is not an exact-phrase boundary proof: if the phrase does not
 retrieve its note, report that proof as incomplete instead of silently
-substituting a different query or describing semantic recall as equivalent.
+substituting a different query or treating a loose match as equivalent.
 
 ## 6. Hand off
 

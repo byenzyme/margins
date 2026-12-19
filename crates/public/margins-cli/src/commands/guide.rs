@@ -34,17 +34,20 @@ reading     One line of the program that tells Margins what to pay attention
             People\" means that reading.
 learn questions
             How the program words a reading: Margins learns the questions a
-            folder, tag, or linked note keeps raising, so it can bring those
-            notes back when they matter. `learn questions automatically` lets
-            it also pick what your readings miss.
-catalyst    One of those learned questions. Margins uses catalysts to find
-            notes that a plain word search would miss.
+            folder, tag, or linked note keeps raising, so it can annotate
+            search results with why those notes matter. `learn questions
+            automatically` lets it also pick what your readings miss.
+catalyst    One of those learned questions about what you decided, changed, or
+            left open. Catalysts annotate search results as hints at why a
+            note may matter; they do not rank or gate results, and are never
+            quotes of your own words.
 profile     The kind of questions Margins develops for a reading, such as
             `about relationships` or `about decisions`. It is not a weight or
             a score.
 index       What Margins searches: your notes, read and stored in
             $MARGINS_HOME. `init` builds it; `sync` brings it up to date.
-            Search works from the index alone; catalysts add related notes.
+            Search ranks by keyword and meaning from the index alone, even
+            when catalysts are off or still building.
 init, sync  `init` makes a Workspace for your notes and builds its index;
             `sync` refreshes it and says what changed in what Margins learns
             about. `recall` searches it; `status` shows all of it.

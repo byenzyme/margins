@@ -1006,15 +1006,9 @@ fn thin_source_qualified_folder_uses_expanded_link_catalysts() {
         .collect::<rusqlite::Result<Vec<_>>>()
         .unwrap();
     assert_eq!(indexed_exact_paths.len(), 1, "{indexed_exact_paths:?}");
-    index
-        .execute(
-            "DELETE FROM catalyst_similarities WHERE file_path = ?1",
-            [&indexed_exact_paths[0]],
-        )
-        .unwrap();
     let recalled = margins::recall::recall(&workspace, exact_phrase, Some("home")).unwrap();
     assert_eq!(recalled.status, "ok");
-    assert_eq!(recalled.search_strategy, "catalyze");
+    assert_eq!(recalled.search_strategy, "hybrid");
     let recalled_refs = recalled
         .results
         .iter()
@@ -1024,10 +1018,7 @@ fn thin_source_qualified_folder_uses_expanded_link_catalysts() {
         recalled
             .results
             .iter()
-            .any(|result| {
-                result.document_ref == "Readwise/rare-reference.md"
-                    && result.via_catalyst_id.is_none()
-            }),
+            .any(|result| result.document_ref == "Readwise/rare-reference.md"),
         "explicit catalyst curation must not hide exact phrases elsewhere in home: {recalled_refs:?}"
     );
 

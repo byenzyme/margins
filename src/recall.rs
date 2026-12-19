@@ -1,19 +1,20 @@
-//! Associative vault search backing `margins recall`.
+//! Hybrid vault search backing `margins recall`.
 //!
 //! Recall runs the shipped `enzyme` CLI ([`crate::enzyme_cli`]) against the
 //! Workspace's index at `$MARGINS_HOME/workspaces/<id>/enzyme.db`. Querying
-//! only opens a pre-built index (`enzyme search --json`, `status --json`);
+//! only opens a pre-built index (`enzyme catalyze --json`, `status --json`);
 //! index establishment and catalyst generation belong to `margins init`
 //! (`enzyme init`) and to the refresh after a sync (`enzyme refresh`).
 //! Querying never resolves credentials, provisions models, generates, or uses
 //! network.
 //!
-//! The primary lookup follows thematic bridges generated at index time, so a
-//! query can surface notes that share a theme without sharing words.
+//! Hybrid search works directly from the index whether or not catalysts are
+//! built; when catalysts are present, matching passages are annotated with
+//! their linked catalysts.
 //!
 //! Interactive output mirrors the `enzyme catalyze` tree. Piped output is the
-//! Margins-owned typed result envelope: Enzyme's canonical catalyst text passes
-//! through, while Margins resolves evidence identity and freshness.
+//! Margins-owned typed result envelope: Enzyme's catalyst question text passes
+//! through verbatim, while Margins resolves evidence identity and freshness.
 //!
 //! The user- and skill-visible command remains `margins recall "query"`; its
 //! result contract intentionally distinguishes opaque document references from
@@ -22,11 +23,11 @@
 use anyhow::{Context, Result};
 use chrono::{DateTime, Utc};
 use serde::Serialize;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-use crate::enzyme_cli::{Engine, EngineError, Generator, SearchHit, StatusEnvelope, TopCatalyst};
+use crate::enzyme_cli::{CatalyzeHit, Engine, EngineError, Generator, StatusEnvelope, TopCatalyst};
 use crate::workspace_recall::CatalogEntry;
 use margins_workflows::integrations::{
     EvidenceFreshness, EvidenceHandle, FreshnessStatus, GoogleCalendarScope,
@@ -246,13 +247,13 @@ pub const RECALL_UNAVAILABLE_MESSAGE: &str =
 
 pub struct RecallOutput {
     pub query: String,
-    /// Internal availability state: `ok` — searched via thematic bridges;
-    /// `thin` — below threshold;
+    /// Internal availability state: `ok` — searched the index via hybrid
+    /// recall; `thin` — below threshold;
     /// `off` — opted out; `no_policy` — missing explicit Margins policy;
     /// `no_vault` — not a vault; `unavailable` — cannot search as-is.
     pub status: &'static str,
-    /// Fine-grained machine reason within a status. Examples: `catalyst`,
-    /// `no_entities`, `not_established`, `missing_policy`.
+    /// Fine-grained machine reason within a status. Examples: `hybrid`,
+    /// `catalysts_not_set_up`, `not_established`, `missing_policy`.
     pub reason: &'static str,
     pub freshness: RecallFreshness,
     /// Exact Margins-owned machine config path used for this workspace.
@@ -275,9 +276,8 @@ pub struct RecallResult {
     pub evidence: EvidenceHandle,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub via_catalyst_id: Option<String>,
-    /// Full canonical catalyst chunk as stored by the engine. The versioned
-    /// header and inline receipts intentionally pass through without Margins
-    /// parsing or re-rendering them.
+    /// Catalyst question text emitted by the engine (without stored source
+    /// blocks in `enzyme 0.13.4`), passed through verbatim.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub via_catalyst_text: Option<String>,
 }
@@ -333,7 +333,7 @@ pub fn recall(
         note_count,
         results: Vec::new(),
         top_contributing_catalysts: Vec::new(),
-        search_strategy: "catalyze",
+        search_strategy: "hybrid",
         processing_time: 0.0,
     };
 
@@ -398,18 +398,18 @@ pub fn recall(
     })
 }
 
-fn recall_hit(hit: SearchHit) -> RecallHit {
+fn recall_hit(hit: CatalyzeHit) -> RecallHit {
     RecallHit {
-        path: hit.path,
-        score: hit.score,
+        path: hit.file_path,
+        score: hit.similarity,
         content: hit.content,
         via_catalyst_id: hit.via_catalyst_id,
         via_catalyst_text: hit.via_catalyst_text,
     }
 }
 
-/// Search primarily through generated thematic bridges, while preserving a
-/// bounded literal phrase path across the full declared document boundary.
+/// Run hybrid search against the workspace index (`enzyme catalyze --json`),
+/// annotating hits with linked catalysts when present.
 fn search_index(
     workspace: &ResolvedWorkspace,
     engine: &Engine,
@@ -424,125 +424,66 @@ fn search_index(
     Vec<TopCatalyst>,
 )> {
     let id = &workspace.config.id;
+    // Note: enzyme 0.13.4's hybrid search caps each side at
+    // CANDIDATES_PER_SIDE = 30, so post-hoc `--source` filtering operates on
+    // at most that engine candidate pool.
     let search_limit = source_filter
         .map(|_| status.documents.max(RESULT_LIMIT))
         .unwrap_or(RESULT_LIMIT);
-    let phrase = is_distinctive_phrase(query);
-    // A non-distinctive query gets no literal lookup: the engine's exact
-    // search would otherwise match on the query itself.
-    let response = engine.search(id, query, Some(if phrase { query } else { "" }), search_limit)?;
-    let exact_hits = response
-        .exact_hits
-        .iter()
-        .cloned()
-        .map(recall_hit)
-        .filter(|hit| native_markdown_hit(workspace, &hit.path))
-        .collect::<Vec<_>>();
-    if response.bridged == "ready" {
-        let catalyst_hits = response
-            .catalyst_hits
-            .into_iter()
-            .map(recall_hit)
-            .collect::<Vec<_>>();
-        let mut exact_hits = filter_recall_hits(workspace, exact_hits, source_filter);
-        let catalyst_hits = filter_recall_hits(workspace, catalyst_hits, source_filter);
-        // An exact hit that also has catalyst provenance below the result
-        // cut keeps that provenance rather than surfacing as a bare literal.
-        let missing = exact_hits
-            .iter()
-            .filter(|exact| !catalyst_hits.iter().any(|hit| hit.path == exact.path))
-            .count();
-        if missing > 0 && response.document_count > search_limit {
-            let deep = engine.search(id, query, Some(""), response.document_count)?;
-            for exact in &mut exact_hits {
-                if catalyst_hits.iter().any(|hit| hit.path == exact.path) {
-                    continue;
-                }
-                if let Some(hit) = deep.catalyst_hits.iter().find(|hit| hit.path == exact.path) {
-                    exact.score = hit.score;
-                    exact.content = hit.content.clone();
-                    exact.via_catalyst_id = hit.via_catalyst_id.clone();
-                    exact.via_catalyst_text = hit.via_catalyst_text.clone();
-                }
-            }
-        }
-        let hits = merge_exact_and_catalyst_hits(exact_hits, catalyst_hits);
-        debug_strategy("catalyst");
-        return Ok(("ok", "catalyst", "catalyze", hits, response.top_catalysts));
-    }
-    // An index without catalysts serves direct search only when no selected
-    // entity could have catalysts (none selected, or all too thin);
-    // otherwise catalysts are missing and recall fails closed.
-    // Without a generator set up, the index serves direct and exact matches
-    // and says so (`catalysts_not_set_up`). With one, missing catalysts mean
-    // a build is incomplete, and recall fails closed until it finishes.
-    let generator_ready = ensure_usable_generator().is_ok();
-    let awaiting = status
-        .selection
-        .as_ref()
-        .is_some_and(|selection| selection.entities.iter().any(awaits_catalysts));
-    if generator_ready && awaiting {
-        anyhow::bail!(
-            "Recall is waiting for catalysts that are still being built for this Workspace; run `margins sync` to finish them."
-        );
-    }
-    let reason = if generator_ready {
-        "no_entities"
+    let response = engine.catalyze(id, query, search_limit)?;
+    let hits = filter_recall_hits(
+        workspace,
+        response.results.into_iter().map(recall_hit).collect(),
+        source_filter,
+    );
+    let top_contributing_catalysts = if source_filter.is_some() {
+        filter_top_catalysts(response.top_contributing_catalysts, &hits)
     } else {
-        "catalysts_not_set_up"
+        response.top_contributing_catalysts
     };
-    let direct_hits = response
-        .direct_hits
-        .into_iter()
-        .map(recall_hit)
-        .collect::<Vec<_>>();
-    let hits = merge_exact_and_catalyst_hits(
-        filter_recall_hits(workspace, exact_hits, source_filter),
-        filter_recall_hits(workspace, direct_hits, source_filter),
-    );
-    Ok(("ok", reason, "direct", hits, Vec::new()))
+    let reason = if status.catalysts == 0 && ensure_usable_generator().is_err() {
+        "catalysts_not_set_up"
+    } else {
+        "hybrid"
+    };
+    debug_strategy("hybrid");
+    Ok((
+        "ok",
+        reason,
+        "hybrid",
+        hits,
+        top_contributing_catalysts,
+    ))
 }
 
-fn is_distinctive_phrase(query: &str) -> bool {
-    let query = query.trim();
-    query.len() >= 12 && query.split_whitespace().count() >= 3
-}
-
-fn native_markdown_hit(workspace: &ResolvedWorkspace, document_ref: &str) -> bool {
-    source_name_for_document_ref(workspace, document_ref).is_some_and(|source| {
-        matches!(
-            workspace.config.bindings.get(&source),
-            Some(WorkspaceBinding::NativeMarkdown { .. })
-        )
-    })
-}
-
-fn merge_exact_and_catalyst_hits(
-    exact_hits: Vec<RecallHit>,
-    mut catalyst_hits: Vec<RecallHit>,
-) -> Vec<RecallHit> {
-    let mut exact_paths = BTreeSet::new();
-    let mut merged = Vec::new();
-    for exact in exact_hits {
-        if !exact_paths.insert(exact.path.clone()) {
-            continue;
-        }
-        if let Some(index) = catalyst_hits
-            .iter()
-            .position(|candidate| candidate.path == exact.path)
-        {
-            merged.push(catalyst_hits.remove(index));
-        } else {
-            merged.push(exact);
+fn filter_top_catalysts(
+    catalysts: Vec<TopCatalyst>,
+    hits: &[RecallHit],
+) -> Vec<TopCatalyst> {
+    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+    for hit in hits {
+        if let Some(id) = hit.via_catalyst_id.as_deref() {
+            *counts.entry(id).or_insert(0) += 1;
         }
     }
-    merged.extend(
-        catalyst_hits
-            .into_iter()
-            .filter(|hit| !exact_paths.contains(&hit.path)),
-    );
-    merged.truncate(RESULT_LIMIT);
-    merged
+    let mut filtered = catalysts
+        .into_iter()
+        .filter_map(|mut catalyst| {
+            let count = *counts.get(catalyst.id.as_str())?;
+            catalyst.contribution_count = count;
+            Some(catalyst)
+        })
+        .collect::<Vec<_>>();
+    filtered.sort_by(|a, b| {
+        b.contribution_count
+            .cmp(&a.contribution_count)
+            .then_with(|| {
+                b.relevance_score
+                    .partial_cmp(&a.relevance_score)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
+    });
+    filtered
 }
 
 fn filter_recall_hits(
@@ -795,9 +736,9 @@ pub struct InitStatus {
 }
 
 /// The one line that turns catalysts on, for output that reports
-/// `index_only`.
+/// `index_only` or `catalysts_not_set_up`.
 pub const ENABLE_CATALYSTS_HINT: &str =
-    "Catalysts are off, so search finds direct matches only. Turn them on with `margins setup --only catalyst`.";
+    "Catalysts are off; recall searches your notes directly without catalyst annotations. Turn them on with `margins setup --only catalyst`.";
 
 
 /// Require the setup-selected generator to be usable without discovery,
@@ -1271,9 +1212,8 @@ fn materialization_freshness(
 /// passed through unchanged, while source identity and freshness are resolved
 /// at this product boundary.
 pub fn render_recall_json(output: &RecallOutput) -> Result<String> {
-    // Catalyst text is the canonical transport. Keep the existing contributor
-    // fields, but do not publish the engine's rebuildable struct projections;
-    // provenance receipts remain inline in `text` exactly as stored.
+    // Pass through the engine's catalyst question text (without stored source
+    // blocks in `enzyme 0.13.4`) alongside the contributor metadata.
     let catalysts = output
         .top_contributing_catalysts
         .iter()
@@ -1304,8 +1244,8 @@ pub fn render_recall_json(output: &RecallOutput) -> Result<String> {
 }
 
 /// Render the human-facing tree used by interactive `enzyme catalyze` output.
-/// A catalyst response may omit its contributor summary, so the surfaced-notes
-/// branch remains valid even when no activated-bridge heading is available.
+/// Hybrid results stand on their own; linked catalysts annotate them when
+/// present.
 pub fn render_recall_tree(output: &RecallOutput, terminal_width: usize) -> String {
     let mut tree = String::new();
     let _ = writeln!(tree, "Catalyze \"{}\"", output.query);
@@ -1313,14 +1253,13 @@ pub fn render_recall_tree(output: &RecallOutput, terminal_width: usize) -> Strin
         let _ = writeln!(tree, "├─ {ENABLE_CATALYSTS_HINT}");
     }
 
-    if output.top_contributing_catalysts.is_empty() {
-        if output.results.is_empty() {
-            tree.push_str("└─ no activated bridges\n");
-            return tree;
-        }
-        tree.push_str("├─ no activated bridges\n");
-    } else {
-        tree.push_str("├─ activated bridges\n");
+    if !output.top_contributing_catalysts.is_empty() {
+        let header = if output.search_strategy == "hybrid" {
+            "linked catalysts"
+        } else {
+            "activated bridges"
+        };
+        let _ = writeln!(tree, "├─ {header}");
         for (idx, catalyst) in output.top_contributing_catalysts.iter().enumerate() {
             let bridge_no = idx + 1;
             let _ = writeln!(
@@ -1332,8 +1271,8 @@ pub fn render_recall_tree(output: &RecallOutput, terminal_width: usize) -> Strin
                 catalyst.contribution_count,
                 pluralize(catalyst.contribution_count, "hit", "hits")
             );
-            // Preserve the canonical chunk's line boundaries. In particular,
-            // receipt JSONL must not be reconstructed or reflowed by Margins.
+            // Preserve line boundaries of the engine's catalyst text verbatim
+            // without reflowing.
             for line in catalyst.text.split('\n') {
                 let _ = writeln!(tree, "│      {line}");
             }
@@ -1381,9 +1320,9 @@ pub fn render_recall_tree(output: &RecallOutput, terminal_width: usize) -> Strin
 
     let _ = writeln!(
         tree,
-        "\n{} results · {:.3} ms",
+        "\n{} results · {:.0} ms",
         output.results.len(),
-        output.processing_time
+        output.processing_time * 1000.0
     );
     tree
 }
@@ -1525,7 +1464,7 @@ mod tests {
         RecallOutput {
             query: "q".into(),
             status,
-            reason: "catalyst",
+            reason: "hybrid",
             freshness: combined_freshness(
                 EvidenceFreshness {
                     status: FreshnessStatus::Fresh,
@@ -1539,7 +1478,7 @@ mod tests {
             note_count: 0,
             results,
             top_contributing_catalysts: Vec::new(),
-            search_strategy: "catalyze",
+            search_strategy: "hybrid",
             processing_time: 0.0,
         }
     }
@@ -1601,7 +1540,7 @@ mod tests {
             assert_eq!(json["query"], "q");
             assert_eq!(json["results"], serde_json::json!([]));
             assert_eq!(json["top_contributing_catalysts"], serde_json::json!([]));
-            assert_eq!(json["search_strategy"], "catalyze");
+            assert_eq!(json["search_strategy"], "hybrid");
             assert_eq!(json["total_results"], 0);
         }
         let status = |catalysts: usize, entities: serde_json::Value| -> StatusEnvelope {
@@ -1694,7 +1633,7 @@ mod tests {
             serde_json::from_str(&render_recall_json(&output).unwrap()).unwrap();
         assert_eq!(json["schema_version"], "margins.recall.v1");
         assert_eq!(json["status"], "ok");
-        assert_eq!(json["reason"], "catalyst");
+        assert_eq!(json["reason"], "hybrid");
         assert_eq!(json["freshness"]["status"], "fresh");
         assert_eq!(json["results"][0]["document_ref"], "people/jane.md");
         assert_eq!(json["results"][0]["evidence"]["kind"], "native_markdown");
@@ -1751,7 +1690,7 @@ mod tests {
             render_recall_tree(&output, 120),
             concat!(
                 "Catalyze \"q\"\n",
-                "├─ activated bridges\n",
+                "├─ linked catalysts\n",
                 "│  [1] Person · 0.900 · 1 hit\n",
                 "│      What changed?\n",
                 "└─ surfaced notes\n",
@@ -1759,9 +1698,68 @@ mod tests {
                 "      \n",
                 "         full passage\n",
                 "\n",
-                "1 results · 1.234 ms\n",
+                "1 results · 1234 ms\n",
             )
         );
+    }
+
+    #[test]
+    fn filter_top_catalysts_keeps_only_referenced_and_recomputes_counts() {
+        let catalysts = vec![
+            TopCatalyst {
+                id: "cat-unreferenced".into(),
+                text: "Other source question?".into(),
+                entity: "other".into(),
+                topic_name: None,
+                relevance_score: 0.99,
+                contribution_count: 5,
+            },
+            TopCatalyst {
+                id: "cat-low-count-high-rel".into(),
+                text: "First surviving?".into(),
+                entity: "alpha".into(),
+                topic_name: None,
+                relevance_score: 0.95,
+                contribution_count: 1,
+            },
+            TopCatalyst {
+                id: "cat-high-count".into(),
+                text: "Second surviving?".into(),
+                entity: "beta".into(),
+                topic_name: None,
+                relevance_score: 0.80,
+                contribution_count: 1,
+            },
+        ];
+        let hits = vec![
+            RecallHit {
+                path: "ref/a.md".into(),
+                score: 0.9,
+                content: "a".into(),
+                via_catalyst_id: Some("cat-high-count".into()),
+                via_catalyst_text: Some("Second surviving?".into()),
+            },
+            RecallHit {
+                path: "ref/b.md".into(),
+                score: 0.85,
+                content: "b".into(),
+                via_catalyst_id: Some("cat-high-count".into()),
+                via_catalyst_text: Some("Second surviving?".into()),
+            },
+            RecallHit {
+                path: "ref/c.md".into(),
+                score: 0.8,
+                content: "c".into(),
+                via_catalyst_id: Some("cat-low-count-high-rel".into()),
+                via_catalyst_text: Some("First surviving?".into()),
+            },
+        ];
+        let filtered = filter_top_catalysts(catalysts, &hits);
+        assert_eq!(filtered.len(), 2);
+        assert_eq!(filtered[0].id, "cat-high-count");
+        assert_eq!(filtered[0].contribution_count, 2);
+        assert_eq!(filtered[1].id, "cat-low-count-high-rel");
+        assert_eq!(filtered[1].contribution_count, 1);
     }
 
     #[test]
@@ -1791,7 +1789,7 @@ mod tests {
 
         assert_eq!(
             render_recall_for_stdout(&output, true).unwrap(),
-            "Catalyze \"q\"\n└─ no activated bridges\n"
+            "Catalyze \"q\"\n└─ surfaced notes\n   └─ no results\n"
         );
         let piped: serde_json::Value =
             serde_json::from_str(&render_recall_for_stdout(&output, false).unwrap()).unwrap();

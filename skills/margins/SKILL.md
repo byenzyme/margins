@@ -139,16 +139,30 @@ session. If audio is not a reported input, ask for a transcript instead.
 
 ## 3. Retrieve useful prior context
 
-Form focused queries from consequential, distinctive language in the input.
-Usually one to four searches are enough:
+`recall` runs local hybrid search (keyword and meaning together, no model call):
+names, titles, plain words, and concepts all work, and search works from the
+index alone even when catalysts are off or still building.
+
+Start from the user's own words and topic names in the transcript or memo. For a
+substantive session, plan on four or more searches from different angles and
+wording rather than stopping after one; borrow catalyst phrasing mainly when
+limited to one or two searches:
 
 ```bash
 "$MARGINS_CLI" --workspace "<workspace-id>" recall --json "<specific query>"
 ```
 
-`recall` returns matching excerpts with their note paths. Read the best three to
-five referenced notes when they could change the draft. Treat those matches as
-supporting evidence; the transcript or memo remains the primary factual record.
+`recall` returns matching excerpts with their note paths. When catalysts are
+present, `via_catalyst_text` and `top_contributing_catalysts` annotate results
+as hints at why a note may matter rather than ranking or gating them. Never
+quote a catalyst as the user's words or treat it as evidence — ground claims in
+the retrieved passages and full notes instead.
+
+Read the best three to five referenced notes when they could change the draft.
+Treat those matches as supporting evidence; the transcript or memo remains the
+primary factual record. Use exact search or grep only when you need every
+occurrence of literal text (`#tags`, `[[wikilinks]]`, exact phrases, or
+complete timelines).
 
 Use prior notes to confirm vocabulary, tags, people, and wikilinks. Do not
 invent a wikilink target or copy unrelated recall results into the note.
